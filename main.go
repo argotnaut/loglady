@@ -1,7 +1,7 @@
 package main
 
 import (
-	"gcat/gcat/cmd"
+	"loglady/loglady/cmd"
 	"fmt"
 	"os"
 )
