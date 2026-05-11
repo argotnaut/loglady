@@ -3,7 +3,6 @@ package color
 import (
 	"bufio"
 	"fmt"
-	"log"
 	"loglady/loglady/cmd/color/types"
 
 	"github.com/spf13/cobra"
@@ -28,7 +27,7 @@ func InitColorCommand() *cobra.Command {
 			if rulesFilePath != "" {
 				fileColorizationRules, err := types.InitRuleSetFromJSONFile(rulesFilePath)
 				if err != nil {
-					log.Panicf("error initializing ruleset from file: %+v", err)
+					panic(fmt.Errorf("error initializing ruleset from file: %+v", err))
 				}
 				colorizationRuleSet = fileColorizationRules
 			}
@@ -38,10 +37,10 @@ func InitColorCommand() *cobra.Command {
 					newRule := &types.ColorizationRule{}
 					err := newRule.Init(rule)
 					if err != nil {
-						log.Panicln(types.ColorizerInitError{
+						panic(fmt.Errorf("%s", types.ColorizerInitError{
 							ColorizationRule: *newRule,
 							Err:              err,
-						})
+						}.Error()))
 					}
 					colorizationRuleSet = append(colorizationRuleSet, *newRule)
 				}

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
 	"loglady/loglady/core/types"
 	"os"
 	"regexp"
@@ -23,10 +22,10 @@ type ColorizationRule struct {
 	Rule *regexp.Regexp `json:"rule"`
 	// Whether or not to style the entire line when a match is found
 	StyleEntireLine bool `json:"styleEntireLine"`
-	// A style to apply to the rule matches or to the entire line
-	Style Style `json:"style"`
 	// Whether to apply this rule to log lines
 	Enabled bool `json:"enabled"`
+	// A style to apply to the rule matches or to the entire line
+	Style Style `json:"style"`
 }
 
 const JUST_MATCH_COLORIZATION_RULE_DELIMITER = "->"
@@ -50,7 +49,7 @@ func (e InterpretRuleFromShorthandError) Error() string {
 	return fmt.Sprintf("error initializing rule from the following shorthand '%s': %+v", e.Shorthand, e.Err)
 }
 
-func (cr *ColorizationRule) Init(ruleString string) error {
+func (cr *ColorizationRule) InitFromString(ruleString string) error {
 	justMatchSeparatorIdx := strings.LastIndex(ruleString, JUST_MATCH_COLORIZATION_RULE_DELIMITER)
 	wholeLineSeparatorIdx := strings.LastIndex(ruleString, WHOLE_LINE_COLORIZATION_RULE_DELIMITER)
 	separatorIdx := max(justMatchSeparatorIdx, wholeLineSeparatorIdx)
@@ -101,14 +100,81 @@ func (cr *ColorizationRule) Init(ruleString string) error {
 	return nil
 }
 
+func (cr *ColorizationRule) Init(input interface{}) (err error) {
+	if s, ok := input.(string); ok {
+		return cr.InitFromString(s)
+	}
+	getKeyError := func(k string) error { return fmt.Errorf("could not find key '%s' in input interface", k) }
+	inputMap := input.(map[string]interface{})
+	if val, ok := inputMap["name"]; ok {
+		cr.Name = val.(string)
+	}
+	if val, ok := inputMap["rule"]; ok {
+		switch rule := val.(type) {
+		case string:
+			expression, err := regexp.Compile(rule)
+			if err != nil {
+				return fmt.Errorf("error compiling regex string '%s': %e", rule, err)
+			}
+			cr.Rule = expression
+		case regexp.Regexp:
+			cr.Rule = &rule
+		default:
+			return fmt.Errorf("error interpreting rule: %+v", rule)
+		}
+	} else {
+		return getKeyError("rule")
+	}
+	if val, ok := inputMap["styleEntireLine"]; ok {
+		switch styleEntireLine := val.(type) {
+		case string:
+			styleEntireLineBool := cr.StyleEntireLine
+			err := SetBoolFromString(&styleEntireLineBool, styleEntireLine)
+			if err != nil {
+				return fmt.Errorf("error interpretting \"styleEntireLine\" field: %e", err)
+			}
+			cr.StyleEntireLine = styleEntireLineBool
+		case bool:
+			cr.StyleEntireLine = styleEntireLine
+		}
+	} else {
+		return getKeyError("styleEntireLine")
+	}
+	if val, ok := inputMap["enabled"]; ok {
+		switch enabled := val.(type) {
+		case string:
+			enabledBool := cr.Enabled
+			err := SetBoolFromString(&enabledBool, enabled)
+			if err != nil {
+				return fmt.Errorf("error interpretting \"enabled\" field: %e", err)
+			}
+			cr.Enabled = enabledBool
+		case bool:
+			cr.Enabled = enabled
+		}
+	} else {
+		return getKeyError("enabled")
+	}
+	if val, ok := inputMap["style"]; ok {
+		fmt.Fprintf(os.Stderr, "style field ok\n")
+		err := cr.Style.Init(val)
+		if err != nil {
+			return fmt.Errorf("error interpreting style: %e", err)
+		}
+	} else {
+		return getKeyError("style")
+	}
+	return nil
+}
+
 func InitRuleSetFromJSONFile(jsonFilePath string) ([]ColorizationRule, error) {
 	file, err := os.Open(jsonFilePath)
 	if err != nil {
-		log.Panicln(types.FileOpenError{Path: jsonFilePath, Err: err})
+		panic(fmt.Errorf("%s", types.FileOpenError{Path: jsonFilePath, Err: err}.Error()))
 	}
 	rulesBytes, err := io.ReadAll(file)
 	if err != nil {
-		log.Panicln(types.FileReadError{Path: jsonFilePath, Err: err})
+		panic(fmt.Errorf("%s", types.FileReadError{Path: jsonFilePath, Err: err}.Error()))
 	}
 	var colorizationRuleSet map[string]interface{}
 	err = json.Unmarshal(rulesBytes, &colorizationRuleSet)
@@ -117,14 +183,17 @@ func InitRuleSetFromJSONFile(jsonFilePath string) ([]ColorizationRule, error) {
 	}
 	var output []ColorizationRule
 	for name, potentialRule := range colorizationRuleSet {
-		if rule, ok := potentialRule.(string); ok {
-			newRule := ColorizationRule{Name: name}
-			newRule.Init(rule)
-			output = append(output, newRule)
-		} else if rule, ok := potentialRule.(ColorizationRule); ok {
-			output = append(output, rule)
+		newRule := ColorizationRule{}
+		err = newRule.Init(potentialRule)
+		if err != nil {
+			return output, fmt.Errorf("error parsing colorization rules from file '%s': %e", jsonFilePath, err)
 		}
+		if newRule.Name == "" {
+			newRule.Name = name
+		}
+		output = append(output, newRule)
 	}
+	fmt.Fprintf(os.Stderr, "interpreted rules: %+v\n", output)
 
 	return output, nil
 }
@@ -140,21 +209,9 @@ func (cr ColorizationRule) Colorize(text string) string {
 			colorizedText = cr.Style.ToLipglossStyle().Render(text)
 		}
 	} else {
-		matchIndices := cr.Rule.FindAllStringIndex(text, -1)
-		lastMatchEndIndex := 0
-		if len(matchIndices) > 0 {
-			for _, matchIdx := range matchIndices {
-				colorizedText += // Add the folowing onto colorizedText:
-					// The unmatched text between the end of the last match and the start of the current match
-					text[lastMatchEndIndex:matchIdx[0]] +
-						// The styled text of the match
-						cr.Style.ToLipglossStyle().Render(
-							text[matchIdx[0]:matchIdx[1]],
-						)
-				lastMatchEndIndex = matchIdx[1]
-			}
-			colorizedText += text[lastMatchEndIndex:]
-		}
+		colorizedText = cr.Rule.ReplaceAllStringFunc(text, func(s string) string {
+			return cr.Style.ToLipglossStyle().Render(s)
+		})
 	}
 	return colorizedText
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"loglady/loglady/core/types"
+	"os"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -18,9 +19,9 @@ type Style struct {
 
 	Bold          bool `json:"bold"`
 	Underline     bool `json:"underline"`
-	StrikeThrough bool `json:"strikeThrough"`
 	Faint         bool `json:"faint"`
 	Italic        bool `json:"italic"`
+	StrikeThrough bool `json:"strikeThrough"`
 }
 
 type FieldParsingError struct {
@@ -58,22 +59,16 @@ func SetBoolFromString(target *bool, newBoolString string) error {
 	return nil
 }
 
-func (s *Style) UnmarshalJSON(data []byte) error {
-	inputObj := &struct {
-		ForegroundColor string `json:"foregroundColor"`
-		BackgroundColor string `json:"backgroundColor"`
-
-		Bold          bool `json:"bold"`
-		Underline     bool `json:"underline"`
-		StrikeThrough bool `json:"strikeThrough"`
-		Faint         bool `json:"faint"`
-		Italic        bool `json:"italic"`
-	}{}
+func (s *Style) UnmarshalJSON(data []byte) (err error) {
+	if err = s.FromShorthandString(string(data)); err == nil {
+		return err
+	}
+	inputObj := &Style{}
 	if err := json.Unmarshal(data, &inputObj); err != nil {
 		return err
 	}
-	s.ForegroundColor = lipgloss.Color(inputObj.ForegroundColor)
-	s.BackgroundColor = lipgloss.Color(inputObj.BackgroundColor)
+	s.ForegroundColor = inputObj.ForegroundColor
+	s.BackgroundColor = inputObj.BackgroundColor
 	s.Bold = inputObj.Bold
 	s.Underline = inputObj.Underline
 	s.StrikeThrough = inputObj.StrikeThrough
@@ -136,6 +131,97 @@ func (s *Style) FromShorthandString(input string) error {
 			if err := SetBoolFromString(&(s.Italic), value); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+func (s *Style) Init(input interface{}) (err error) {
+	if shorthandString, ok := input.(string); ok {
+		return s.FromShorthandString(shorthandString)
+	}
+	inputMap := input.(map[string]interface{})
+	if val, ok := inputMap["foregroundColor"]; ok {
+		switch color := val.(type) {
+		case string:
+			err := SetColorFromString(&(s.ForegroundColor), color)
+			fmt.Fprintf(os.Stderr, "s.ForegroundColor: %s", s.ForegroundColor)
+			if err != nil {
+				return fmt.Errorf("error interpreting foreground color string '%s': %e", color, err)
+			}
+		case lipgloss.TerminalColor:
+			s.ForegroundColor = color
+		default:
+			return fmt.Errorf("error interpreting color: %+v", color)
+		}
+	}
+	if val, ok := inputMap["backgroundColor"]; ok {
+		switch color := val.(type) {
+		case string:
+			err := SetColorFromString(&(s.BackgroundColor), color)
+			if err != nil {
+				return fmt.Errorf("error interpreting background color string '%s': %e", color, err)
+			}
+		case lipgloss.TerminalColor:
+			s.BackgroundColor = color
+		default:
+			return fmt.Errorf("error interpreting color: %+v", color)
+		}
+	}
+	if val, ok := inputMap["bold"]; ok {
+		switch value := val.(type) {
+		case string:
+			err := SetBoolFromString(&(s.Bold), value)
+			if err != nil {
+				return fmt.Errorf("error interpreting boolean from string '%s': %e", value, err)
+			}
+		case bool:
+			s.Bold = value
+		}
+	}
+	if val, ok := inputMap["underline"]; ok {
+		switch value := val.(type) {
+		case string:
+			err := SetBoolFromString(&(s.Underline), value)
+			if err != nil {
+				return fmt.Errorf("error interpreting boolean from string '%s': %e", value, err)
+			}
+		case bool:
+			s.Underline = value
+		}
+	}
+	if val, ok := inputMap["faint"]; ok {
+		switch value := val.(type) {
+		case string:
+			err := SetBoolFromString(&(s.Faint), value)
+			if err != nil {
+				return fmt.Errorf("error interpreting boolean from string '%s': %e", value, err)
+			}
+		case bool:
+			s.Faint = value
+
+		}
+	}
+	if val, ok := inputMap["italic"]; ok {
+		switch value := val.(type) {
+		case string:
+			err := SetBoolFromString(&(s.Italic), value)
+			if err != nil {
+				return fmt.Errorf("error interpreting boolean from string '%s': %e", value, err)
+			}
+		case bool:
+			s.Italic = value
+		}
+	}
+	if val, ok := inputMap["strikeThrough"]; ok {
+		switch value := val.(type) {
+		case string:
+			err := SetBoolFromString(&(s.StrikeThrough), value)
+			if err != nil {
+				return fmt.Errorf("error interpreting boolean from string '%s': %e", value, err)
+			}
+		case bool:
+			s.StrikeThrough = value
 		}
 	}
 	return nil
