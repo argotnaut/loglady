@@ -156,7 +156,6 @@ func (cr *ColorizationRule) Init(input interface{}) (err error) {
 		return getKeyError("enabled")
 	}
 	if val, ok := inputMap["style"]; ok {
-		fmt.Fprintf(os.Stderr, "style field ok\n")
 		err := cr.Style.Init(val)
 		if err != nil {
 			return fmt.Errorf("error interpreting style: %e", err)
@@ -193,7 +192,6 @@ func InitRuleSetFromJSONFile(jsonFilePath string) ([]ColorizationRule, error) {
 		}
 		output = append(output, newRule)
 	}
-	fmt.Fprintf(os.Stderr, "interpreted rules: %+v\n", output)
 
 	return output, nil
 }

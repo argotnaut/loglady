@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"loglady/loglady/core/types"
-	"os"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -145,7 +144,6 @@ func (s *Style) Init(input interface{}) (err error) {
 		switch color := val.(type) {
 		case string:
 			err := SetColorFromString(&(s.ForegroundColor), color)
-			fmt.Fprintf(os.Stderr, "s.ForegroundColor: %s", s.ForegroundColor)
 			if err != nil {
 				return fmt.Errorf("error interpreting foreground color string '%s': %e", color, err)
 			}
