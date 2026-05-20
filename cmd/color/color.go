@@ -73,6 +73,10 @@ func InitColorCommand() *cobra.Command {
 					),
 					tea.WithAltScreen(),
 				).Run()
+			} else {
+				for _, line := range logView.GetLines() {
+					fmt.Println(logView.ColorizeLine(line))
+				}
 			}
 
 		},

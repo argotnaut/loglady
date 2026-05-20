@@ -61,8 +61,12 @@ func (m *LogViewModel) ScrollUp() *LogViewModel {
 	return m
 }
 
+func (m LogViewModel) endViewIdx() int {
+	return (len(m.GetLines()) / 2)
+}
+
 func (m *LogViewModel) ScrollDown() *LogViewModel {
-	m.viewY = max(0, min(m.viewY+1, len(m.lines)-1))
+	m.viewY = min(m.viewY+1, m.endViewIdx())
 	return m
 }
 
@@ -76,12 +80,44 @@ func (m *LogViewModel) ScrollRight() *LogViewModel {
 	return m
 }
 
+func (m *LogViewModel) GoToEnd() *LogViewModel {
+	m.viewY = m.endViewIdx()
+	return m
+}
+
+func (m *LogViewModel) GoToStart() *LogViewModel {
+	m.viewY = 0
+	return m
+}
+
 func (m *LogViewModel) AddLine(line string) *LogViewModel {
 	m.lines = append(m.lines, line)
 	if len(line) > m.longestLineLength {
 		m.longestLineLength = len(line)
 	}
 	return m
+}
+
+func (m LogViewModel) ColorizeLine(line string) (output string) {
+	output = line
+	for _, rule := range m.ColorizationRules {
+		colorizedText := rule.Colorize(output)
+		if colorizedText != "" {
+			output = colorizedText
+		}
+	}
+	return
+}
+
+func (m LogViewModel) GetColorizedLogRange(startIdx int, endIdx int) string {
+	var output strings.Builder
+	start := max(0, startIdx)
+	end := min(endIdx, len(m.lines))
+	for _, line := range m.GetLines()[start:end] {
+		output.WriteString(m.ColorizeLine(line))
+		output.WriteRune('\n')
+	}
+	return output.String()
 }
 
 func (m LogViewModel) Init() tea.Cmd {
@@ -97,6 +133,10 @@ func (m LogViewModel) HandleKey(msg tea.KeyMsg) LogViewModel {
 		m.ScrollLeft()
 	} else if slices.Contains([]string{"l"}, msg.String()) {
 		m.ScrollRight()
+	} else if slices.Contains(m.keyMap.GoToEnd.Keys(), msg.String()) {
+		m.GoToEnd()
+	} else if slices.Contains(m.keyMap.GoToStart.Keys(), msg.String()) {
+		m.GoToStart()
 	}
 	return m
 }
@@ -113,24 +153,11 @@ func (m LogViewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m LogViewModel) View() string {
-	var output strings.Builder
-	for _, line := range m.lines[m.viewY:] {
-		outputLine := line
-		for _, rule := range m.ColorizationRules {
-			colorizedText := rule.Colorize(outputLine)
-			if colorizedText != "" {
-				outputLine = colorizedText
-			}
-		}
-		output.WriteString(outputLine)
-		output.WriteRune('\n')
-	}
-
 	return utils.PlaceVerticallyAndHorizontallyScrolled(
 		m.height,
 		m.width,
 		m.viewY,
 		m.viewX,
-		output.String(),
+		m.GetColorizedLogRange(m.viewY, len(m.GetLines())),
 	)
 }
