@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"loglady/loglady/cmd/color/types"
 	"loglady/loglady/tui/colors"
@@ -22,24 +23,32 @@ type LogViewModel struct {
 	height                int
 	longestLineLength     int
 	OnlyShowMatchingLines bool
-	lines                 []string
+	PinToEnd              bool
+	lines                 *[]string
 	ColorizationRules     []types.ColorizationRule
-	// TODO: add spinner to display on each line
-	// TODO: Make a test class that takes a text and takes some set amount of time to return each line when requested by index
-	// - Make a LineProvider struct, which can be used in a custom version of PlaceVerticallyAndHorizontallyScrolled
 }
 
-func NewLogViewModel() LogViewModel {
+func NewLogViewModel(linesSlice *[]string) LogViewModel {
+	newLines := linesSlice
+	if linesSlice == nil {
+		newLines = &[]string{}
+	}
 	return LogViewModel{
-		keyMap: list.DefaultKeyMap(),
+		keyMap:   list.DefaultKeyMap(),
+		lines:    newLines,
+		PinToEnd: true,
 	}
 }
 
 func (m LogViewModel) GetLines() []string {
-	return m.lines
+	if m.lines != nil {
+		return *m.lines
+	}
+	return []string{}
 }
 
 func (m *LogViewModel) ScrollUp() *LogViewModel {
+	m.PinToEnd = false
 	m.viewY = max(m.viewY-1, 0)
 	return m
 }
@@ -54,6 +63,9 @@ func (m LogViewModel) rightViewIdx() int {
 
 func (m *LogViewModel) ScrollDown() *LogViewModel {
 	m.viewY = min(m.viewY+1, m.endViewIdx())
+	if m.viewY >= m.endViewIdx()-1 {
+		m.PinToEnd = true
+	}
 	return m
 }
 
@@ -69,6 +81,7 @@ func (m *LogViewModel) ScrollRight() *LogViewModel {
 
 func (m *LogViewModel) GoToEnd() *LogViewModel {
 	m.viewY = m.endViewIdx()
+	m.PinToEnd = true
 	return m
 }
 
@@ -84,13 +97,20 @@ func (m *LogViewModel) GoToRight() *LogViewModel {
 
 func (m *LogViewModel) GoToStart() *LogViewModel {
 	m.viewY = 0
+	m.PinToEnd = false
 	return m
 }
 
+type newLineMsg struct {
+	line string
+}
+
 func (m *LogViewModel) AddLine(line string) *LogViewModel {
-	m.lines = append(m.lines, line)
-	if len(line) > m.longestLineLength {
-		m.longestLineLength = len(line)
+	if m.lines != nil {
+		*(m.lines) = append(*(m.lines), line)
+		if len(line) > m.longestLineLength {
+			m.longestLineLength = len(line)
+		}
 	}
 	return m
 }
@@ -108,36 +128,51 @@ func (m LogViewModel) ColorizeLine(line string) (output string) {
 
 func (m LogViewModel) GetColorizedLogRange(startIdx int, endIdx int) string {
 	var output strings.Builder
-	lineCount := len(m.lines)
+	lineCount := len(m.GetLines())
 	lineNumStringWidth := len(fmt.Sprintf("%d", lineCount))
 	start := max(0, startIdx)
 	end := min(endIdx, lineCount)
+	numEmptyLines := m.height // This will decrease with every line written, leaving us with the number of empty lines in the view height
+	lineNumberDimensions := lipgloss.NewStyle().Width(
+		lineNumStringWidth + 2,
+	).AlignVertical(
+		lipgloss.Right,
+	)
+	lineNumberStyle := lipgloss.NewStyle().Foreground(
+		lipgloss.Color(colors.LOG_LINE_NUMBERS_FOREGROUND),
+	).Background(
+		lipgloss.Color(colors.LOG_LINE_NUMBERS_BACKGROUND),
+	)
 	for lineNum, line := range m.GetLines()[start:end] {
-		lineNumString := lipgloss.NewStyle().Width(
-			lineNumStringWidth + 2,
-		).AlignVertical(
-			lipgloss.Right,
-		).Render(fmt.Sprintf(" %d", start+lineNum))
-
-		output.WriteString(
-			lipgloss.NewStyle().Foreground(
-				lipgloss.Color(colors.LOG_LINE_NUMBERS_FOREGROUND),
-			).Background(
-				lipgloss.Color(colors.LOG_LINE_NUMBERS_BACKGROUND),
-			).Render(lineNumString),
-		)
+		lineNumString := lineNumberDimensions.Render(fmt.Sprintf(" %d", start+lineNum+1))
+		output.WriteString(lineNumberStyle.Render(lineNumString))
 		output.WriteString(utils.PlaceHorizontallyScrolled(
 			m.width-len(lineNumString),
 			m.viewX,
 			m.ColorizeLine(line),
 		))
 		output.WriteRune('\n')
+		numEmptyLines -= 1
+	}
+	for range numEmptyLines {
+		output.WriteString(lineNumberStyle.Render(
+			lineNumberDimensions.Render(" -"),
+		))
+		output.WriteRune('\n')
 	}
 	return output.String()
 }
 
+type tickMsg time.Time
+
+func tickCmd() tea.Cmd {
+	return tea.Tick(time.Second/100, func(t time.Time) tea.Msg {
+		return tickMsg(t)
+	})
+}
+
 func (m LogViewModel) Init() tea.Cmd {
-	return nil
+	return tickCmd()
 }
 
 func (m LogViewModel) HandleKey(msg tea.KeyMsg) LogViewModel {
@@ -162,14 +197,23 @@ func (m LogViewModel) HandleKey(msg tea.KeyMsg) LogViewModel {
 }
 
 func (m LogViewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var cmds []tea.Cmd
+	var cmd tea.Cmd
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
 	case tea.KeyMsg:
 		m = m.HandleKey(msg)
+	case tickMsg:
+		cmd = tickCmd()
+		if m.PinToEnd {
+			m.viewY = m.endViewIdx()
+		}
 	}
-	return m, nil
+
+	cmds = append(cmds, cmd)
+	return m, tea.Batch(cmds...)
 }
 
 func (m LogViewModel) View() string {
