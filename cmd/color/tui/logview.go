@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/argotnaut/vanitea/utils"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 type LogViewModel struct {
@@ -32,26 +34,6 @@ func NewLogViewModel() LogViewModel {
 	}
 }
 
-// func PlaceVerticallyAndHorizontallyScrolled(viewHeight int, viewWidth int, vPos int, hPos int, input string) string {
-// 	inputLines := strings.Split(input, "\n")
-// 	var output strings.Builder
-// 	for i := vPos; i < vPos+viewHeight; i++ {
-// 		if i < 0 || i >= len(inputLines) {
-// 			output.WriteString(strings.Repeat(string(WHITESPACE_CHAR), viewWidth)) // if this is outside the bounds of the inputLines, it must be padding
-// 		} else {
-// 			output.WriteString(
-// 				PlaceHorizontallyScrolled(
-// 					viewWidth,
-// 					hPos,
-// 					inputLines[i],
-// 				),
-// 			)
-// 		}
-// 		output.WriteByte('\n')
-// 	}
-// 	return strings.Trim(output.String(), "\n")
-// }
-
 func (m LogViewModel) GetLines() []string {
 	return m.lines
 }
@@ -62,7 +44,7 @@ func (m *LogViewModel) ScrollUp() *LogViewModel {
 }
 
 func (m LogViewModel) endViewIdx() int {
-	return (len(m.GetLines()) / 2)
+	return (len(m.GetLines()) - m.height)
 }
 
 func (m *LogViewModel) ScrollDown() *LogViewModel {
@@ -111,10 +93,29 @@ func (m LogViewModel) ColorizeLine(line string) (output string) {
 
 func (m LogViewModel) GetColorizedLogRange(startIdx int, endIdx int) string {
 	var output strings.Builder
+	lineCount := len(m.lines)
+	lineNumStringWidth := len(fmt.Sprintf("%d", lineCount))
 	start := max(0, startIdx)
-	end := min(endIdx, len(m.lines))
-	for _, line := range m.GetLines()[start:end] {
-		output.WriteString(m.ColorizeLine(line))
+	end := min(endIdx, lineCount)
+	for lineNum, line := range m.GetLines()[start:end] {
+		lineNumString := lipgloss.NewStyle().Width(
+			lineNumStringWidth + 2,
+		).AlignVertical(
+			lipgloss.Right,
+		).Render(fmt.Sprintf(" %d", start+lineNum))
+
+		output.WriteString(
+			lipgloss.NewStyle().Foreground(
+				lipgloss.Color("#9c9c9c"),
+			).Background(
+				lipgloss.Color("#272727"),
+			).Render(lineNumString),
+		)
+		output.WriteString(utils.PlaceHorizontallyScrolled(
+			m.width-len(lineNumString),
+			m.viewX,
+			m.ColorizeLine(line),
+		))
 		output.WriteRune('\n')
 	}
 	return output.String()
@@ -153,11 +154,5 @@ func (m LogViewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m LogViewModel) View() string {
-	return utils.PlaceVerticallyAndHorizontallyScrolled(
-		m.height,
-		m.width,
-		m.viewY,
-		m.viewX,
-		m.GetColorizedLogRange(m.viewY, len(m.GetLines())),
-	)
+	return m.GetColorizedLogRange(m.viewY, m.viewY+m.height+1)
 }
