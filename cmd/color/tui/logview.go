@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"loglady/loglady/cmd/color/types"
+	"loglady/loglady/tui/colors"
 
 	"github.com/argotnaut/vanitea/utils"
 	"github.com/charmbracelet/bubbles/list"
@@ -47,6 +48,10 @@ func (m LogViewModel) endViewIdx() int {
 	return (len(m.GetLines()) - m.height)
 }
 
+func (m LogViewModel) rightViewIdx() int {
+	return m.longestLineLength - m.width
+}
+
 func (m *LogViewModel) ScrollDown() *LogViewModel {
 	m.viewY = min(m.viewY+1, m.endViewIdx())
 	return m
@@ -58,12 +63,22 @@ func (m *LogViewModel) ScrollLeft() *LogViewModel {
 }
 
 func (m *LogViewModel) ScrollRight() *LogViewModel {
-	m.viewX = max(0, min(m.viewX+1, m.longestLineLength-m.width))
+	m.viewX = max(0, min(m.viewX+1, m.rightViewIdx()))
 	return m
 }
 
 func (m *LogViewModel) GoToEnd() *LogViewModel {
 	m.viewY = m.endViewIdx()
+	return m
+}
+
+func (m *LogViewModel) GoToLeft() *LogViewModel {
+	m.viewX = 0
+	return m
+}
+
+func (m *LogViewModel) GoToRight() *LogViewModel {
+	m.viewX = m.rightViewIdx()
 	return m
 }
 
@@ -106,9 +121,9 @@ func (m LogViewModel) GetColorizedLogRange(startIdx int, endIdx int) string {
 
 		output.WriteString(
 			lipgloss.NewStyle().Foreground(
-				lipgloss.Color("#9c9c9c"),
+				lipgloss.Color(colors.LOG_LINE_NUMBERS_FOREGROUND),
 			).Background(
-				lipgloss.Color("#272727"),
+				lipgloss.Color(colors.LOG_LINE_NUMBERS_BACKGROUND),
 			).Render(lineNumString),
 		)
 		output.WriteString(utils.PlaceHorizontallyScrolled(
@@ -134,6 +149,10 @@ func (m LogViewModel) HandleKey(msg tea.KeyMsg) LogViewModel {
 		m.ScrollLeft()
 	} else if slices.Contains([]string{"l"}, msg.String()) {
 		m.ScrollRight()
+	} else if slices.Contains([]string{"$"}, msg.String()) {
+		m.GoToLeft()
+	} else if slices.Contains([]string{"0"}, msg.String()) {
+		m.GoToRight()
 	} else if slices.Contains(m.keyMap.GoToEnd.Keys(), msg.String()) {
 		m.GoToEnd()
 	} else if slices.Contains(m.keyMap.GoToStart.Keys(), msg.String()) {
