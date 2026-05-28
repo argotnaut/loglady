@@ -1,0 +1,71 @@
+package tui
+
+import (
+	"loglady/loglady/cmd/color/types"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+)
+
+type RuleModel struct {
+	rule *types.ColorizationRule
+}
+
+func NewRuleModel(rule *types.ColorizationRule) RuleModel {
+	return RuleModel{
+		rule: rule,
+	}
+}
+
+func (m RuleModel) GetRule() *types.ColorizationRule {
+	return m.rule
+}
+
+func (m RuleModel) Init() tea.Cmd {
+	return nil
+}
+
+func (m RuleModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var cmds []tea.Cmd
+	var cmd tea.Cmd
+
+	switch msg := msg.(type) {
+	case tea.KeyMsg:
+		if m.rule != nil {
+			switch msg.String() {
+			case "e":
+				m.rule.Enabled = !m.rule.Enabled
+			case "b":
+				m.rule.Style.Bold = !m.rule.Style.Bold
+			case "s":
+				m.rule.Style.StrikeThrough = !m.rule.Style.StrikeThrough
+			case "u":
+				m.rule.Style.Underline = !m.rule.Style.Underline
+			case "i":
+				m.rule.Style.Italic = !m.rule.Style.Italic
+			case "f":
+				m.rule.Style.Faint = !m.rule.Style.Faint
+			}
+		}
+	}
+
+	cmds = append(cmds, cmd)
+	return m, tea.Batch(cmds...)
+}
+
+func (m RuleModel) View() string {
+	var output strings.Builder
+	output.WriteString(m.rule.Colorize(m.rule.Name))
+	output.WriteString("\n")
+	output.WriteString(
+		lipgloss.NewStyle().Foreground(
+			lipgloss.Color("#818181"),
+		).Render(
+			m.rule.Rule.String(),
+		),
+	)
+	return lipgloss.NewStyle().Padding(1).Render(
+		output.String(),
+	)
+}

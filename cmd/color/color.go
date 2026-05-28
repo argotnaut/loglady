@@ -53,15 +53,14 @@ func InitColorCommand() *cobra.Command {
 			}
 
 			logLines := []string{}
-			logView := tui.NewLogViewModel(&logLines)
-			logView.ColorizationRules = colorizationRuleSet
+			logColorizer := tui.NewLogColorizerModel(&colorizationRuleSet, &logLines)
 			inputReader := cmd.InOrStdin()
 			scanner := bufio.NewScanner(inputReader)
 
 			if useTUI {
 				go func() {
 					for scanner.Scan() {
-						logView.AddLine(scanner.Text())
+						logColorizer.AddLine(scanner.Text())
 					}
 				}()
 				tea.NewProgram(
@@ -69,7 +68,7 @@ func InitColorCommand() *cobra.Command {
 						"logs",
 						[]*con.Component{
 							con.ComponentFromModel(
-								logView,
+								logColorizer,
 							).SetBorderStyle(con.NO_BORDER_STYLE).SetFocusBorderStyle(con.NO_BORDER_STYLE),
 						},
 					),
@@ -77,7 +76,14 @@ func InitColorCommand() *cobra.Command {
 				).Run()
 			} else {
 				for scanner.Scan() {
-					fmt.Println(logView.ColorizeLine(scanner.Text()))
+					output := scanner.Text()
+					for _, rule := range colorizationRuleSet {
+						colorizedText := rule.Colorize(output)
+						if colorizedText != "" {
+							output = colorizedText
+						}
+					}
+					fmt.Println(output)
 				}
 			}
 

@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -25,7 +26,7 @@ type LogViewModel struct {
 	OnlyShowMatchingLines bool
 	PinToEnd              bool
 	lines                 *[]string
-	ColorizationRules     []types.ColorizationRule
+	ColorizationRules     *[]types.ColorizationRule
 }
 
 func NewLogViewModel(linesSlice *[]string) LogViewModel {
@@ -47,6 +48,13 @@ func (m LogViewModel) GetLines() []string {
 	return []string{}
 }
 
+func (m LogViewModel) GetRules() []types.ColorizationRule {
+	if m.ColorizationRules != nil {
+		return *m.ColorizationRules
+	}
+	return []types.ColorizationRule{}
+}
+
 func (m *LogViewModel) ScrollUp() *LogViewModel {
 	m.PinToEnd = false
 	m.viewY = max(m.viewY-1, 0)
@@ -58,7 +66,7 @@ func (m LogViewModel) endViewIdx() int {
 }
 
 func (m LogViewModel) rightViewIdx() int {
-	return m.longestLineLength - m.width
+	return max(0, m.longestLineLength-m.width)
 }
 
 func (m *LogViewModel) ScrollDown() *LogViewModel {
@@ -75,7 +83,7 @@ func (m *LogViewModel) ScrollLeft() *LogViewModel {
 }
 
 func (m *LogViewModel) ScrollRight() *LogViewModel {
-	m.viewX = max(0, min(m.viewX+1, m.rightViewIdx()))
+	m.viewX = m.viewX + 1 //max(0, min(m.viewX+1, m.rightViewIdx()))
 	return m
 }
 
@@ -92,6 +100,8 @@ func (m *LogViewModel) GoToLeft() *LogViewModel {
 
 func (m *LogViewModel) GoToRight() *LogViewModel {
 	m.viewX = m.rightViewIdx()
+	fmt.Fprintf(os.Stderr, "longest line length: %d\n", m.longestLineLength)
+	fmt.Fprintf(os.Stderr, "Right view index: %d\n", m.rightViewIdx())
 	return m
 }
 
@@ -110,6 +120,7 @@ func (m *LogViewModel) AddLine(line string) *LogViewModel {
 		*(m.lines) = append(*(m.lines), line)
 		if len(line) > m.longestLineLength {
 			m.longestLineLength = len(line)
+			fmt.Fprintf(os.Stderr, "new longest line: %d\n", m.longestLineLength)
 		}
 	}
 	return m
@@ -117,7 +128,7 @@ func (m *LogViewModel) AddLine(line string) *LogViewModel {
 
 func (m LogViewModel) ColorizeLine(line string) (output string) {
 	output = line
-	for _, rule := range m.ColorizationRules {
+	for _, rule := range m.GetRules() {
 		colorizedText := rule.Colorize(output)
 		if colorizedText != "" {
 			output = colorizedText
