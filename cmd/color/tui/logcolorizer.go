@@ -10,9 +10,9 @@ import (
 )
 
 type LogColorizerModel struct {
-	logView   *LogViewModel
-	rulesView RulesViewModel
-	container *lc.LinearContainerModel
+	logViewComponent *con.Component
+	rulesView        RulesViewModel
+	container        *lc.LinearContainerModel
 }
 
 func NewLogColorizerModel(rules *[]types.ColorizationRule, lines *[]string) LogColorizerModel {
@@ -20,12 +20,12 @@ func NewLogColorizerModel(rules *[]types.ColorizationRule, lines *[]string) LogC
 	logView.ColorizationRules = rules
 	output := LogColorizerModel{
 		rulesView: NewRulesViewModel(rules),
-		logView:   &logView,
 	}
+	output.logViewComponent = con.ComponentFromModel(logView)
 	output.container = lc.NewLinearContainerFromComponents(
 		[]*con.Component{
-			con.ComponentFromModel(output.rulesView),
-			con.ComponentFromModel(output.logView).SetBorderStyle(con.NO_BORDER_STYLE).SetFocusBorderStyle(con.NO_BORDER_STYLE),
+			con.ComponentFromModel(output.rulesView).SetHidden(true),
+			output.logViewComponent.SetBorderStyle(con.NO_BORDER_STYLE).SetFocusBorderStyle(con.NO_BORDER_STYLE),
 		},
 	)
 	output.container.SetFocusHandler(
@@ -39,8 +39,14 @@ func NewLogColorizerModel(rules *[]types.ColorizationRule, lines *[]string) LogC
 	return output
 }
 
+func (m LogColorizerModel) GetLogView() LogViewModel {
+	return m.logViewComponent.GetModel().(LogViewModel)
+}
+
 func (m *LogColorizerModel) AddLine(line string) {
-	m.logView.AddLine(line)
+	logView := m.GetLogView()
+	logView.AddLine(line)
+	m.logViewComponent.SetModel(logView)
 }
 
 func (m LogColorizerModel) getRulesComponent() *con.Component {
@@ -65,13 +71,13 @@ func (m LogColorizerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	updateContainer := func(message tea.Msg) (LogColorizerModel, tea.Cmd) {
+	updateContainer := func(message tea.Msg) tea.Cmd {
 		newContainerModel, cmd := m.container.Update(message)
 		*(m.container) = newContainerModel.(lc.LinearContainerModel)
-		return m, cmd
+		return cmd
 	}
 
-	m, cmd = updateContainer(msg)
+	cmd = updateContainer(msg)
 
 	cmds = append(cmds, cmd)
 	return m, tea.Batch(cmds...)
