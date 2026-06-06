@@ -124,15 +124,112 @@ func (m *LogViewModel) AddLine(line string) *LogViewModel {
 	return m
 }
 
+// func (m LogViewModel) ColorizeLine(line string) (output string) {
+// 	output = line
+// 	for _, rule := range m.GetRules() {
+// 		colorizedText := rule.Colorize(output)
+// 		if colorizedText != "" {
+// 			output = colorizedText
+// 		}
+// 	}
+// 	return
+// }
+
 func (m LogViewModel) ColorizeLine(line string) (output string) {
-	output = line
-	for _, rule := range m.GetRules() {
-		colorizedText := rule.Colorize(output)
-		if colorizedText != "" {
-			output = colorizedText
+	type flagType bool
+	const (
+		START flagType = true
+		END   flagType = false
+	)
+	rules := m.GetRules()
+	type styleChangeFlag struct {
+		ruleIdx  int      // the index of the colorization rule associated with this flag
+		index    int      // the index in the string at which this flag was planted
+		flagType flagType // whether the match for this style is starting or ending at this point
+	}
+	styleChangeFlags := []styleChangeFlag{}
+	// Get all the places in the string where the applicability of each style changes (i.e. plant all the styleChangeFlags)
+	for ruleIdx := 0; ruleIdx < len(rules); ruleIdx++ {
+		rule := rules[ruleIdx]
+		var matches [][]int
+		if rule.StyleEntireLine {
+			if rule.Rule.MatchString(line) {
+				matches = append(matches, []int{0, len(line) - 1})
+			} else {
+				continue
+			}
+		} else {
+			matches = rule.Rule.FindAllStringIndex(line, len(line))
+		}
+		// Find all the regex matches in the string for this rule
+		for _, match := range matches {
+			// Plant a styleChangeFlag at the start and end indices of this match
+			for i, indexInString := range match {
+				flagType := START
+				if i > 0 {
+					flagType = END
+				}
+				if rule.StyleEntireLine {
+					if flagType == START {
+						indexInString = 0
+					} else {
+						indexInString = len(line) - 1
+					}
+				}
+				styleChangeFlags = append(styleChangeFlags, styleChangeFlag{
+					ruleIdx:  ruleIdx,
+					index:    indexInString,
+					flagType: flagType,
+				})
+			}
 		}
 	}
-	return
+
+	// If there were no style changes, return the unstyled string
+	if len(styleChangeFlags) < 1 {
+		return line
+	}
+
+	// Walk from styleChangeFlag to styleChangeFlag, building the styled string as we go
+	slices.SortFunc(styleChangeFlags, func(a styleChangeFlag, b styleChangeFlag) int {
+		return a.index - b.index // sort styleChangeFlags so they can be iterated through by index from left to right
+	})
+	var outputBuilder strings.Builder
+	currentIdxInString := 0
+	applicableStyleIndices := []int{}
+	for _, flag := range styleChangeFlags {
+		// Colorize and write the substring up to this styleChangeFlag
+		substring := line[currentIdxInString:flag.index]
+		if len(applicableStyleIndices) > 0 {
+			substring = rules[applicableStyleIndices[0]].Colorize(substring)
+		}
+		outputBuilder.WriteString(substring)
+
+		// Update applicable styles and currentIdxInString based on this styleChangeFlag
+		currentIdxInString = flag.index
+		if flag.flagType == START {
+			// Do a sorted insert of flag.ruleIdx into applicableStyleIndices
+			var insertIdx int
+			for insertIdx = 0; insertIdx < len(applicableStyleIndices); insertIdx++ {
+				if applicableStyleIndices[insertIdx] > flag.ruleIdx {
+					break
+				}
+			}
+			applicableStyleIndices = slices.Insert(
+				applicableStyleIndices,
+				insertIdx,
+				flag.ruleIdx,
+			)
+		} else {
+			applicableStyleIndices = slices.DeleteFunc(
+				applicableStyleIndices,
+				func(idx int) bool { return idx == flag.ruleIdx },
+			)
+		}
+	}
+	outputBuilder.WriteString(line[currentIdxInString:])
+
+	return outputBuilder.String()
 }
 
 func (m LogViewModel) NumberOfLines() int {
