@@ -173,7 +173,7 @@ func (m LogViewModel) ColorizeLine(line string) (output string) {
 					if flagType == START {
 						indexInString = 0
 					} else {
-						indexInString = len(line) - 1
+						indexInString = len(line)
 					}
 				}
 				styleChangeFlags = append(styleChangeFlags, styleChangeFlag{

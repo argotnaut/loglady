@@ -6,10 +6,12 @@ import (
 	cl "github.com/argotnaut/vanitea/componentlist"
 	con "github.com/argotnaut/vanitea/container"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 type RulesViewModel struct {
 	rulesListView cl.SelectableList
+	size          tea.WindowSizeMsg
 }
 
 func NewRulesViewModel(rules *[]types.ColorizationRule) RulesViewModel {
@@ -32,13 +34,10 @@ func (m RulesViewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 	var cmd tea.Cmd
 
-	// switch msg := msg.(type) {
-	// case tea.KeyMsg:
-	// 	// switch msg.String() {
-	// 	// case "":
-	// 	// }
-	// case tea.WindowSizeMsg:
-	// }
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.size = msg
+	}
 
 	updatedModel, cmd := m.rulesListView.Update(msg)
 	updatedRulesList, _ := updatedModel.(cl.SelectableList)
@@ -49,5 +48,8 @@ func (m RulesViewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m RulesViewModel) View() string {
-	return m.rulesListView.View()
+	return lipgloss.NewStyle().
+		MaxHeight(m.size.Height).
+		Height(m.size.Height).
+		Render(m.rulesListView.View())
 }
