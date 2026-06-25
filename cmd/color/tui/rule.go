@@ -2,14 +2,17 @@ package tui
 
 import (
 	"loglady/loglady/cmd/color/types"
+	"loglady/loglady/tui/colors"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 )
 
 type RuleModel struct {
 	rule *types.ColorizationRule
+	size tea.WindowSizeMsg
 }
 
 func NewRuleModel(rule *types.ColorizationRule) RuleModel {
@@ -48,6 +51,8 @@ func (m RuleModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.rule.Style.Faint = !m.rule.Style.Faint
 			}
 		}
+	case tea.WindowSizeMsg:
+		m.size = msg
 	}
 
 	cmds = append(cmds, cmd)
@@ -62,10 +67,17 @@ func (m RuleModel) View() string {
 		lipgloss.NewStyle().Foreground(
 			lipgloss.Color("#818181"),
 		).Render(
-			m.rule.Rule.String(),
+			ansi.Truncate(
+				m.rule.Rule.String(),
+				m.size.Width,
+				"…",
+			),
 		),
 	)
-	return lipgloss.NewStyle().Padding(1).Render(
-		output.String(),
-	)
+	return lipgloss.NewStyle().
+		PaddingBottom(1).
+		Width(m.size.Width).
+		Background(
+			lipgloss.Color(colors.RULES_VIEW_BACKGROUND),
+		).Render(output.String())
 }

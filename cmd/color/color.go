@@ -28,7 +28,7 @@ func InitColorCommand() *cobra.Command {
 		Use:   "color",
 		Short: "Colorize the given input",
 		Run: func(cmd *cobra.Command, args []string) {
-			var colorizationRuleSet []types.ColorizationRule
+			var colorizationRuleSet []*types.ColorizationRule
 			// Get colorization rules from a file, if provided
 			if rulesFilePath != "" {
 				fileColorizationRules, err := types.InitRuleSetFromJSONFile(rulesFilePath)
@@ -48,12 +48,12 @@ func InitColorCommand() *cobra.Command {
 							Err:              err,
 						}.Error()))
 					}
-					colorizationRuleSet = append(colorizationRuleSet, *newRule)
+					colorizationRuleSet = append(colorizationRuleSet, newRule)
 				}
 			}
 
 			logLines := []string{}
-			logColorizer := tui.NewLogColorizerModel(&colorizationRuleSet, &logLines)
+			logColorizer := tui.NewLogColorizerModel(colorizationRuleSet, &logLines)
 			inputReader := cmd.InOrStdin()
 			scanner := bufio.NewScanner(inputReader)
 

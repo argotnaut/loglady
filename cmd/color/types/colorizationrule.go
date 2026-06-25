@@ -166,7 +166,7 @@ func (cr *ColorizationRule) Init(input interface{}) (err error) {
 	return nil
 }
 
-func InitRuleSetFromJSONFile(jsonFilePath string) ([]ColorizationRule, error) {
+func InitRuleSetFromJSONFile(jsonFilePath string) ([]*ColorizationRule, error) {
 	file, err := os.Open(jsonFilePath)
 	if err != nil {
 		panic(fmt.Errorf("%s", types.FileOpenError{Path: jsonFilePath, Err: err}.Error()))
@@ -180,7 +180,7 @@ func InitRuleSetFromJSONFile(jsonFilePath string) ([]ColorizationRule, error) {
 	if err != nil {
 		return nil, err
 	}
-	var output []ColorizationRule
+	var output []*ColorizationRule
 	for name, potentialRule := range colorizationRuleSet {
 		newRule := ColorizationRule{}
 		err = newRule.Init(potentialRule)
@@ -190,7 +190,7 @@ func InitRuleSetFromJSONFile(jsonFilePath string) ([]ColorizationRule, error) {
 		if newRule.Name == "" {
 			newRule.Name = name
 		}
-		output = append(output, newRule)
+		output = append(output, &newRule)
 	}
 
 	return output, nil

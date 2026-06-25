@@ -25,7 +25,8 @@ type LogViewModel struct {
 	OnlyShowMatchingLines bool
 	PinToEnd              bool
 	lines                 *[]string
-	ColorizationRules     *[]types.ColorizationRule
+	ColorizationRules     []*types.ColorizationRule
+	cachedRender          string
 }
 
 func NewLogViewModel(linesSlice *[]string) LogViewModel {
@@ -47,11 +48,8 @@ func (m LogViewModel) GetLines() []string {
 	return []string{}
 }
 
-func (m LogViewModel) GetRules() []types.ColorizationRule {
-	if m.ColorizationRules != nil {
-		return *m.ColorizationRules
-	}
-	return []types.ColorizationRule{}
+func (m LogViewModel) GetRules() []*types.ColorizationRule {
+	return m.ColorizationRules
 }
 
 func (m *LogViewModel) ScrollUp() *LogViewModel {
@@ -65,7 +63,6 @@ func (m LogViewModel) endViewIdx() int {
 }
 
 func (m LogViewModel) rightViewIdx() int {
-	// TODO: there should be a function for getting the styled line number string
 	return max(0, (m.longestLineLength-m.width)+len(fmt.Sprintf(" %d ", len(m.GetLines()))))
 }
 
@@ -124,17 +121,6 @@ func (m *LogViewModel) AddLine(line string) *LogViewModel {
 	return m
 }
 
-// func (m LogViewModel) ColorizeLine(line string) (output string) {
-// 	output = line
-// 	for _, rule := range m.GetRules() {
-// 		colorizedText := rule.Colorize(output)
-// 		if colorizedText != "" {
-// 			output = colorizedText
-// 		}
-// 	}
-// 	return
-// }
-
 func (m LogViewModel) ColorizeLine(line string) (output string) {
 	type flagType bool
 	const (
@@ -152,17 +138,23 @@ func (m LogViewModel) ColorizeLine(line string) (output string) {
 	for ruleIdx := 0; ruleIdx < len(rules); ruleIdx++ {
 		rule := rules[ruleIdx]
 		var matches [][]int
+		if !rule.Enabled {
+			continue
+		}
 		if rule.StyleEntireLine {
 			if rule.Rule.MatchString(line) {
-				matches = append(matches, []int{0, len(line) - 1})
-			} else {
-				continue
+				matches = [][]int{
+					{0, len(line) - 1},
+				}
 			}
 		} else {
 			matches = rule.Rule.FindAllStringIndex(line, len(line))
 		}
 		// Find all the regex matches in the string for this rule
 		for _, match := range matches {
+			if match[0] == match[1] {
+				continue
+			}
 			// Plant a styleChangeFlag at the start and end indices of this match
 			for i, indexInString := range match {
 				flagType := START
@@ -192,7 +184,7 @@ func (m LogViewModel) ColorizeLine(line string) (output string) {
 
 	// Walk from styleChangeFlag to styleChangeFlag, building the styled string as we go
 	slices.SortFunc(styleChangeFlags, func(a styleChangeFlag, b styleChangeFlag) int {
-		return a.index - b.index // sort styleChangeFlags so they can be iterated through by index from left to right
+		return a.index - b.index // sort styleChangeFlags so they can be iterated through by index from left to right in the string
 	})
 	var outputBuilder strings.Builder
 	currentIdxInString := 0
@@ -200,8 +192,9 @@ func (m LogViewModel) ColorizeLine(line string) (output string) {
 	for _, flag := range styleChangeFlags {
 		// Colorize and write the substring up to this styleChangeFlag
 		substring := line[currentIdxInString:flag.index]
+
 		if len(applicableStyleIndices) > 0 {
-			substring = rules[applicableStyleIndices[0]].Colorize(substring)
+			substring = rules[applicableStyleIndices[0]].Style.ToLipglossStyle().Render(substring)
 		}
 		outputBuilder.WriteString(substring)
 
@@ -284,7 +277,7 @@ func (m LogViewModel) GetColorizedLogRange(startIdx int, endIdx int) string {
 type tickMsg time.Time
 
 func tickCmd() tea.Cmd {
-	return tea.Tick(time.Second/100, func(t time.Time) tea.Msg {
+	return tea.Tick(time.Second/20, func(t time.Time) tea.Msg {
 		return tickMsg(t)
 	})
 }
@@ -319,15 +312,29 @@ func (m LogViewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		if m.width != msg.Width || m.height != msg.Height {
+			m.cachedRender = ""
+		}
 		m.width = msg.Width
 		m.height = msg.Height
 	case tea.KeyMsg:
+		oldViewX := m.viewX
+		oldViewY := m.viewY
 		m.HandleKey(msg)
+		if oldViewX != m.viewX || oldViewY != m.viewY {
+			m.cachedRender = ""
+		}
 	case tickMsg:
 		cmd = tickCmd()
 		if m.PinToEnd {
 			m.viewY = m.endViewIdx()
 		}
+	case rulesChangeMsg:
+		m.cachedRender = ""
+	}
+
+	if m.cachedRender == "" {
+		m.cachedRender = m.GetColorizedLogRange(m.viewY, m.viewY+m.height+1)
 	}
 
 	cmds = append(cmds, cmd)
@@ -335,5 +342,5 @@ func (m LogViewModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m LogViewModel) View() string {
-	return m.GetColorizedLogRange(m.viewY, m.viewY+m.height+1)
+	return m.cachedRender
 }

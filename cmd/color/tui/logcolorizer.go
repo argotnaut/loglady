@@ -3,28 +3,31 @@ package tui
 import (
 	"loglady/loglady/cmd/color/types"
 
-	con "github.com/argotnaut/vanitea/container"
-	lc "github.com/argotnaut/vanitea/linearcontainer"
+	"loglady/loglady/tui/colors"
+	con "loglady/loglady/tui/container"
+	lc "loglady/loglady/tui/linearcontainer"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 )
 
 type LogColorizerModel struct {
-	logViewComponent *con.Component
-	rulesView        RulesViewModel
-	container        *lc.LinearContainerModel
+	logViewComponent   *con.Component
+	rulesViewComponent *con.Component
+	container          *lc.LinearContainerModel
 }
 
-func NewLogColorizerModel(rules *[]types.ColorizationRule, lines *[]string) LogColorizerModel {
+func NewLogColorizerModel(rules []*types.ColorizationRule, lines *[]string) (output LogColorizerModel) {
 	logView := NewLogViewModel(lines)
 	logView.ColorizationRules = rules
-	output := LogColorizerModel{
-		rulesView: NewRulesViewModel(rules),
-	}
 	output.logViewComponent = con.ComponentFromModel(logView)
+	output.rulesViewComponent = con.ComponentFromModel(
+		NewRulesViewModel(rules),
+	).SetHidden(true).SetMaximumWidth(50)
+	rulesViewBorder := lipgloss.NewStyle().PaddingLeft(1).PaddingRight(1).Background(lipgloss.Color(colors.RULES_VIEW_BACKGROUND))
 	output.container = lc.NewLinearContainerFromComponents(
 		[]*con.Component{
-			con.ComponentFromModel(output.rulesView).SetHidden(true),
+			output.rulesViewComponent.SetBorderStyle(rulesViewBorder).SetFocusBorderStyle(rulesViewBorder),
 			output.logViewComponent.SetBorderStyle(con.NO_BORDER_STYLE).SetFocusBorderStyle(con.NO_BORDER_STYLE),
 		},
 	)
@@ -41,6 +44,10 @@ func NewLogColorizerModel(rules *[]types.ColorizationRule, lines *[]string) LogC
 
 func (m LogColorizerModel) GetLogView() LogViewModel {
 	return m.logViewComponent.GetModel().(LogViewModel)
+}
+
+func (m LogColorizerModel) GetRulesView() RulesViewModel {
+	return m.rulesViewComponent.GetModel().(RulesViewModel)
 }
 
 func (m *LogColorizerModel) AddLine(line string) {
@@ -84,5 +91,7 @@ func (m LogColorizerModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m LogColorizerModel) View() string {
-	return m.container.View()
+	return lipgloss.NewStyle().Background(
+		lipgloss.Color(colors.RULES_VIEW_BACKGROUND),
+	).Render(m.container.View())
 }
