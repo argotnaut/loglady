@@ -2,8 +2,9 @@ package tui
 
 import (
 	"loglady/loglady/cmd/color/types"
-	"loglady/loglady/tui/colors"
 	"strings"
+
+	"loglady/loglady/tui/colors"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"

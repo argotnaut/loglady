@@ -6,8 +6,9 @@ import (
 	"strings"
 
 	"loglady/loglady/tui/colors"
-	cl "loglady/loglady/tui/componentlist"
-	con "loglady/loglady/tui/container"
+
+	cl "github.com/argotnaut/vanitea/componentlist"
+	con "github.com/argotnaut/vanitea/container"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"

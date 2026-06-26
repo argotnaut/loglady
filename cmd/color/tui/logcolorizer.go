@@ -4,8 +4,9 @@ import (
 	"loglady/loglady/cmd/color/types"
 
 	"loglady/loglady/tui/colors"
-	con "loglady/loglady/tui/container"
-	lc "loglady/loglady/tui/linearcontainer"
+
+	con "github.com/argotnaut/vanitea/container"
+	lc "github.com/argotnaut/vanitea/linearcontainer"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"

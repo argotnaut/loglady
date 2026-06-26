@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"loglady/loglady/cmd/color/types"
+
 	"loglady/loglady/tui/colors"
 
 	"github.com/argotnaut/vanitea/utils"
