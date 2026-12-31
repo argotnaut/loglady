@@ -3,6 +3,8 @@ This is a small command line tool for colorizing logs, written in Go. It can tak
 a TUI implemented using [bubbletea](https://github.com/charmbracelet/bubbletea) and [vanitea](https://github.com/argotnaut/vanitea).
 It can be built for multiple platforms using Go and installs with completions in one simple command.
 
+<img width="1080" height="422" alt="loglady-demo" src="https://github.com/user-attachments/assets/b5dfe212-8959-410a-9ad8-bc60fcb7e2b2" />
+
 
 # Install
 Clone the repo and enter the directory
