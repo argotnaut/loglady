@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"fmt"
 	"log"
+	"loglady/loglady/cmd/color"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,7 +15,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const APP = "gcat"
+const APP = "loglady"
 
 // This line is updated automatically by ../.github/workflows/release.yaml
 const VERSION = "1.0.0"
@@ -290,10 +291,12 @@ func uninstallLinuxBinary() {
 }
 
 var rootCmd = &cobra.Command{
-	Use:   APP,
+	Use: APP,
 }
 
 func init() {
+
+	rootCmd.AddCommand(color.InitColorCommand())
 
 	rootCmd.Flags().BoolP("version", "v", false, "Prints the current version")
 	rootCmd.Flags().Bool("install", false, "Installs this binary on the current system")
